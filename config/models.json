@@ -1,0 +1,29 @@
+{
+  "default_model_id": "granite31-moe-3b",
+  "models": [
+    {
+      "id": "granite31-moe-3b",
+      "label": "Granite 3.1 MoE 3B (default)",
+      "ollama_name": "granite3.1-moe:3b",
+      "description": "Multilingual Mixture-of-Experts model (~3B), ideal for fast summarization in FR/EN on local hardware."
+    },
+    {
+      "id": "llama3-latest",
+      "label": "Llama 3 (latest)",
+      "ollama_name": "llama3:latest",
+      "description": "General-purpose model with strong generation quality; good backup for summaries and explanations."
+    },
+    {
+      "id": "deepseek-r1-14b",
+      "label": "DeepSeek R1 14B",
+      "ollama_name": "deepseek-r1:14b",
+      "description": "Larger reasoning-focused model; slower but useful if you need more robust or nuanced summaries."
+    },
+    {
+      "id": "mistral-latest",
+      "label": "Mistral (latest)",
+      "ollama_name": "mistral:latest",
+      "description": "Compact, performant model for general tasks; good compromise between speed and quality for live demos."
+    }
+  ]
+}

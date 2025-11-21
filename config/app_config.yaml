@@ -1,0 +1,35 @@
+default_language: "fr"
+supported_languages:
+  - id: "fr"
+    label: "Français"
+  - id: "en"
+    label: "English"
+
+# In seconds: default time during which the original text is visible
+default_display_time: 10
+min_display_time: 5
+max_display_time: 60
+
+# Text lengths
+min_words: 60
+max_words: 120
+
+# Offline corpus path
+offline_corpus_path: "data/wiki_corpus.jsonl"
+
+# Wikipedia languages to use
+wikipedia_lang_online:
+  fr: "fr"
+  en: "simple"
+
+# Ollama server
+ollama:
+  host: "http://localhost"
+  port: 11434
+  timeout_s: 60
+
+# Summarization settings
+summarization:
+  target_sentences: 2
+  sentence_tolerance: 1
+  max_attempts: 2
