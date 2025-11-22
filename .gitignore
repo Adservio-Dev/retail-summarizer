@@ -1,6 +1,9 @@
 # Data files (generated corpus)
 data/wiki_corpus.jsonl
 
+# Semantic models (large embedding models)
+models/embeddings/
+
 # Python
 __pycache__/
 *.py[cod]

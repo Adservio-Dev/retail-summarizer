@@ -33,3 +33,17 @@ summarization:
   target_sentences: 2
   sentence_tolerance: 1
   max_attempts: 2
+
+# Semantic analysis settings
+semantics:
+  reference_source: "raw"  # "internal" (ai_internal_summary) or "raw" (current_chunk)
+                           # Use "raw" for fair comparison: both human and AI compared to original Wikipedia text
+  similarity_threshold: 0.65    # Threshold for concept matching (0.65-0.75 recommended)
+                                # Lowered to 0.65 for better coverage/focus detection with:
+                                # - Cross-language comparisons (FR/EN)
+                                # - Short summaries vs longer reference chunks
+  target_word_count: 50         # Target word count for length penalty
+  weights:
+    alpha: 0.4                  # Weight for global similarity
+    beta: 0.3                   # Weight for coverage
+    gamma: 0.3                  # Weight for focus

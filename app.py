@@ -10,14 +10,22 @@ Email: olivier.vitrac@adservio.fr
 import json
 import random
 import time
+import warnings
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 import re
 
+import pandas as pd
 import requests
 import streamlit as st
+import streamlit.components.v1 as components
 import wikipedia
 import yaml
+
+import semantics_utils as su
+
+# Suppress BeautifulSoup parser warning from wikipedia library
+warnings.filterwarnings("ignore", category=UserWarning, module="wikipedia")
 
 
 # ============================================================================
@@ -226,6 +234,51 @@ FINAL SUMMARY ({target_sentences} sentences):"""
 # Wikipedia Interface
 # ============================================================================
 
+def add_display_ellipsis(text: str) -> str:
+    """
+    Add ellipsis to chunk text for display if it appears to be truncated.
+
+    Rules:
+    - Add "..." at start if doesn't start with uppercase letter
+    - Add "..." at end if doesn't end with sentence-ending punctuation
+
+    Args:
+        text: Raw chunk text
+
+    Returns:
+        Text with ellipsis added where appropriate
+    """
+    if not text:
+        return text
+
+    text = text.strip()
+
+    # Check if we need leading ellipsis
+    needs_leading = (
+        len(text) > 0 and
+        not text[0].isupper() and
+        not text.startswith('...') and
+        not text.startswith('…')
+    )
+
+    # Check if we need trailing ellipsis
+    needs_trailing = (
+        len(text) > 0 and
+        not text.endswith('.') and
+        not text.endswith('!') and
+        not text.endswith('?') and
+        not text.endswith('...') and
+        not text.endswith('…')
+    )
+
+    if needs_leading:
+        text = '...' + text
+    if needs_trailing:
+        text = text + '...'
+
+    return text
+
+
 def fetch_wikipedia_chunk(lang: str, min_words: int, max_words: int) -> Optional[Dict[str, str]]:
     """
     Fetch a random Wikipedia article and extract a chunk.
@@ -391,6 +444,43 @@ TRANSLATIONS = {
         "author": "Auteur",
         "version": "Version",
         "game_rules_title": "🇫🇷 Règles du jeu — Résumé Express : Humain vs IA",
+        "highlight_human": "🔍 Surligner les concepts (Vous vs Texte)",
+        "highlight_ai": "🔍 Surligner les concepts (IA vs Texte)",
+        "cheat_button": "🎯 Tricher (réviser mon résumé)",
+        "cheat_tooltip": "Modifiez votre résumé ci-dessus et cliquez ici pour recalculer l'analyse. L'IA ne change pas, mais vos scores seront mis à jour.",
+        "semantic_scoreboard": "🏆 Tableau Sémantique",
+        "semantic_scoreboard_tooltip": "Évaluation sémantique multi-dimensionnelle comparant votre résumé et celui de l'IA au texte original",
+        "final_score": "Score final (/100)",
+        "final_score_tooltip": "Score composite combinant similarité, couverture, focus et longueur. Formule : S = 100 × [α·sim + β·couv + γ·focus] × pénalité (α=0.4, β=0.3, γ=0.3)",
+        "global_similarity": "Similarité globale (%)",
+        "global_similarity_tooltip": "Similarité cosinus entre les embeddings moyens du résumé et du texte original. Mesure la proximité sémantique globale dans l'espace vectoriel (384 dimensions)",
+        "concept_coverage": "Couverture des concepts (0–1)",
+        "concept_coverage_tooltip": "Fraction des phrases du texte original capturées par le résumé (similarité ≥65%). Formule : couv = (nb phrases captées) / (nb phrases référence)",
+        "semantic_focus": "Focus sémantique (0–1)",
+        "semantic_focus_tooltip": "Fraction du contenu du résumé aligné avec le texte original (similarité ≥65%). Mesure la pertinence : évite le hors-sujet. Formule : focus = (nb phrases alignées) / (nb phrases résumé)",
+        "length_penalty": "Pénalité de longueur (0–1)",
+        "length_penalty_tooltip": "Pénalité gaussienne pour résumés trop courts ou trop longs. Optimum : 50 mots. Formule : p = exp(-((n-50)/25)²) où n = nombre de mots",
+        "word_count": "Nombre de mots",
+        "word_count_tooltip": "Nombre total de mots dans le résumé (tokens alphanumériques uniquement)",
+        "you_col": "Vous",
+        "ai_col_short": "IA",
+        "metric_col": "Métrique",
+        "human_wins": "🎉 Votre résumé est plus proche du texte d'origine que celui de l'IA !",
+        "ai_wins": "🤖 L'IA fait légèrement mieux sur ce texte. À vous de prendre votre revanche !",
+        "tie": "⚖️ Match nul : vos deux résumés sont très proches sémantiquement.",
+        "correspondence_analysis": "📊 Analyse des correspondances avec le texte original",
+        "human_correspondence_title": "Résumé Humain vs Texte Original",
+        "ai_correspondence_title": "Résumé IA vs Texte Original",
+        "player_concepts": "Concepts du Joueur",
+        "player_concepts_tooltip": "Phrases-clés extraites du résumé (Humain ou IA). Chaque ligne représente un concept à comparer avec le texte original",
+        "reference_concepts": "Concepts de Référence",
+        "reference_concepts_tooltip": "Phrases-clés extraites du texte original Wikipedia. Chaque colonne représente un concept du texte source",
+        "similarity_matrix": "Matrice de Similarité",
+        "similarity_matrix_tooltip": "Matrice (n×m) montrant la similarité cosinus entre chaque phrase du résumé (lignes A,B,C...) et chaque phrase du texte original (colonnes 1,2,3...). Valeurs : 0-100%",
+        "match_strength": "Force de correspondance :",
+        "strong_match": "Fort (>85%)",
+        "medium_match": "Moyen (70-85%)",
+        "weak_match": "Faible (<70%)",
     },
     "en": {
         "title": "🧠 Summary Express – Human vs AI",
@@ -419,6 +509,43 @@ TRANSLATIONS = {
         "author": "Author",
         "version": "Version",
         "game_rules_title": "🇬🇧 Game Rules — Summary Express: Human vs AI",
+        "highlight_human": "🔍 Highlight concepts (You vs Text)",
+        "highlight_ai": "🔍 Highlight concepts (AI vs Text)",
+        "cheat_button": "🎯 Cheat (revise my summary)",
+        "cheat_tooltip": "Modify your summary above and click here to recalculate the analysis. The AI doesn't change, but your scores will be updated.",
+        "semantic_scoreboard": "🏆 Semantic Scoreboard",
+        "semantic_scoreboard_tooltip": "Multi-dimensional semantic evaluation comparing your summary and the AI's against the original text",
+        "final_score": "Final score (/100)",
+        "final_score_tooltip": "Composite score combining similarity, coverage, focus and length. Formula: S = 100 × [α·sim + β·cov + γ·focus] × penalty (α=0.4, β=0.3, γ=0.3)",
+        "global_similarity": "Global similarity (%)",
+        "global_similarity_tooltip": "Cosine similarity between mean embeddings of summary and original text. Measures overall semantic proximity in vector space (384 dimensions)",
+        "concept_coverage": "Concept coverage (0–1)",
+        "concept_coverage_tooltip": "Fraction of original text phrases captured by the summary (similarity ≥65%). Formula: cov = (captured phrases) / (reference phrases)",
+        "semantic_focus": "Semantic focus (0–1)",
+        "semantic_focus_tooltip": "Fraction of summary content aligned with original text (similarity ≥65%). Measures relevance: avoids off-topic content. Formula: focus = (aligned phrases) / (summary phrases)",
+        "length_penalty": "Length penalty (0–1)",
+        "length_penalty_tooltip": "Gaussian penalty for summaries too short or too long. Optimum: 50 words. Formula: p = exp(-((n-50)/25)²) where n = word count",
+        "word_count": "Word count",
+        "word_count_tooltip": "Total number of words in the summary (alphanumeric tokens only)",
+        "you_col": "You",
+        "ai_col_short": "AI",
+        "metric_col": "Metric",
+        "human_wins": "🎉 Your summary is closer to the original text than the AI's!",
+        "ai_wins": "🤖 The AI does slightly better on this text. Time for your revenge!",
+        "tie": "⚖️ It's a tie: both summaries are semantically very close.",
+        "correspondence_analysis": "📊 Correspondence analysis with original text",
+        "human_correspondence_title": "Human Summary vs Original Text",
+        "ai_correspondence_title": "AI Summary vs Original Text",
+        "player_concepts": "Player Concepts",
+        "player_concepts_tooltip": "Key phrases extracted from the summary (Human or AI). Each row represents a concept to compare with the original text",
+        "reference_concepts": "Reference Concepts",
+        "reference_concepts_tooltip": "Key phrases extracted from the original Wikipedia text. Each column represents a concept from the source text",
+        "similarity_matrix": "Similarity Matrix",
+        "similarity_matrix_tooltip": "Matrix (n×m) showing cosine similarity between each summary phrase (rows A,B,C...) and each original text phrase (columns 1,2,3...). Values: 0-100%",
+        "match_strength": "Match strength:",
+        "strong_match": "Strong (>85%)",
+        "medium_match": "Medium (70-85%)",
+        "weak_match": "Weak (<70%)",
     }
 }
 
@@ -426,6 +553,385 @@ TRANSLATIONS = {
 def t(key: str, lang: str) -> str:
     """Translate a key to the current language."""
     return TRANSLATIONS.get(lang, TRANSLATIONS["en"]).get(key, key)
+
+
+def build_score_table_html(metrics_h: dict, metrics_ai: dict, lang: str) -> str:
+    """
+    Build semantic score comparison table as HTML with proper styling.
+
+    Args:
+        metrics_h: Metrics for human summary
+        metrics_ai: Metrics for AI summary
+        lang: Current language code
+
+    Returns:
+        str: HTML table with styled scores
+    """
+    rows_data = [
+        (t("final_score", lang),
+         t("final_score_tooltip", lang),
+         f"{metrics_h['final_score']:.1f}",
+         f"{metrics_ai['final_score']:.1f}",
+         True),  # First row is special (bold, large)
+        (t("global_similarity", lang),
+         t("global_similarity_tooltip", lang),
+         f"{metrics_h['global_similarity_pct']:.1f}",
+         f"{metrics_ai['global_similarity_pct']:.1f}",
+         False),
+        (t("concept_coverage", lang),
+         t("concept_coverage_tooltip", lang),
+         f"{metrics_h['coverage']:.2f}",
+         f"{metrics_ai['coverage']:.2f}",
+         False),
+        (t("semantic_focus", lang),
+         t("semantic_focus_tooltip", lang),
+         f"{metrics_h['focus']:.2f}",
+         f"{metrics_ai['focus']:.2f}",
+         False),
+        (t("length_penalty", lang),
+         t("length_penalty_tooltip", lang),
+         f"{metrics_h['length_penalty']:.2f}",
+         f"{metrics_ai['length_penalty']:.2f}",
+         False),
+        (t("word_count", lang),
+         t("word_count_tooltip", lang),
+         f"{metrics_h['word_count']}",
+         f"{metrics_ai['word_count']}",
+         False),
+    ]
+
+    html = """
+    <table class="score-table" style="width:100%; border-collapse: collapse; margin: 1rem 0;">
+        <thead>
+            <tr style="border-bottom: 2px solid rgba(255, 152, 0, 0.4);">
+                <th style="text-align:left; padding:0.5rem; font-weight:600;">{metric_col}</th>
+                <th style="text-align:center; padding:0.5rem; font-weight:600;">{you_col}</th>
+                <th style="text-align:center; padding:0.5rem; font-weight:600;">{ai_col}</th>
+            </tr>
+        </thead>
+        <tbody>
+    """.format(
+        metric_col=t("metric_col", lang),
+        you_col=t("you_col", lang),
+        ai_col=t("ai_col_short", lang)
+    )
+
+    for metric, tooltip, val_h, val_ai, is_final in rows_data:
+        if is_final:
+            # Final score row: bold, larger, orange, with tooltip
+            html += (
+                '<tr style="border-bottom: 1px solid rgba(255, 255, 255, 0.1);">'
+                f'<td style="padding:0.8rem;" title="{tooltip}"><strong>{metric}</strong> ℹ️</td>'
+                '<td style="text-align:center; padding:0.8rem;">'
+                f'<strong style="font-size:1.4rem; color:#ff9800;">{val_h}</strong>'
+                '</td>'
+                '<td style="text-align:center; padding:0.8rem;">'
+                f'<strong style="font-size:1.4rem; color:#ff9800;">{val_ai}</strong>'
+                '</td>'
+                '</tr>'
+            )
+        else:
+            html += (
+                '<tr style="border-bottom: 1px solid rgba(255, 255, 255, 0.1);">'
+                f'<td style="padding:0.5rem; cursor:help;" title="{tooltip}">{metric} ℹ️</td>'
+                f'<td style="text-align:center; padding:0.5rem;">{val_h}</td>'
+                f'<td style="text-align:center; padding:0.5rem;">{val_ai}</td>'
+                '</tr>'
+            )
+
+    html += """
+        </tbody>
+    </table>
+    """
+
+    return html
+
+
+def build_concept_animation_html(
+    player_text: str,
+    ref_text: str,
+    player_name: str,
+    lang: str,
+    threshold: float = 0.7
+) -> str:
+    """
+    Build matrix heatmap visualization showing Player vs Reference concept similarities.
+    Displays ALL relationships (one-to-many) using a colored grid.
+
+    Args:
+        player_text: Player's summary (human or AI)
+        ref_text: Reference text chunk
+        player_name: "human" or "ai" (for styling)
+        lang: Language code ("fr" or "en")
+        threshold: Similarity threshold for color coding
+
+    Returns:
+        HTML string with matrix heatmap visualization
+    """
+    # Get similarity matrix
+    analysis = su.compute_phrase_similarity_matrix(ref_text, player_text)
+
+    if not analysis["cand_phrases"] or not analysis["ref_phrases"]:
+        return "<p style='opacity:0.6;'>No concepts to visualize.</p>"
+
+    # Get data
+    cand_phrases = analysis["cand_phrases"]
+    ref_phrases = analysis["ref_phrases"]
+    sim_matrix = analysis["similarity_matrix"]  # Shape: (n_cand, n_ref)
+    n_cand = analysis["n_cand"]
+    n_ref = analysis["n_ref"]
+
+    # Get translations
+    match_strength = t("match_strength", lang)
+    strong_match = t("strong_match", lang)
+    medium_match = t("medium_match", lang)
+    weak_match = t("weak_match", lang)
+    player_concepts = t("player_concepts", lang)
+    player_concepts_tooltip = t("player_concepts_tooltip", lang)
+    reference_concepts = t("reference_concepts", lang)
+    reference_concepts_tooltip = t("reference_concepts_tooltip", lang)
+    similarity_matrix_title = t("similarity_matrix", lang)
+    similarity_matrix_tooltip = t("similarity_matrix_tooltip", lang)
+
+    # Generate row labels (A, B, C...)
+    row_labels = [chr(65 + i) for i in range(n_cand)]  # A, B, C, D...
+
+    # Generate column labels (1, 2, 3...)
+    col_labels = [str(i + 1) for i in range(n_ref)]  # 1, 2, 3, 4...
+
+    # Build complete HTML with inline styles (for components.html iframe)
+    # Use double braces {{ }} to escape literal braces in f-string
+    html = f"""
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<style>
+body {{
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    background-color: #0e1117;
+    color: #f9fafb;
+    margin: 0;
+    padding: 1rem;
+}}
+.matrix-container {{
+    background: linear-gradient(135deg, rgba(255, 152, 0, 0.05), rgba(255, 152, 0, 0.02));
+    border: 1px solid rgba(255, 152, 0, 0.2);
+    border-radius: 12px;
+    padding: 1.5rem;
+}}
+.legend {{
+    display: flex;
+    gap: 1.5rem;
+    margin-bottom: 1.5rem;
+    font-size: 0.85rem;
+    justify-content: center;
+    flex-wrap: wrap;
+}}
+.legend-item {{
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+}}
+.legend-color {{
+    width: 20px;
+    height: 3px;
+    border-radius: 2px;
+}}
+.matrix-layout {{
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    gap: 1rem;
+    align-items: start;
+}}
+.player-list {{
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}}
+.ref-list {{
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}}
+.phrase-item {{
+    background: rgba(31, 41, 51, 0.7);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 6px;
+    padding: 0.6rem 0.8rem;
+    font-size: 0.85rem;
+    line-height: 1.4;
+    opacity: 0;
+    animation: fadeIn 0.4s ease forwards;
+}}
+.phrase-item.player {{
+    border-left: 3px solid #ff9800;
+}}
+.phrase-item.reference {{
+    border-right: 3px solid #4CAF50;
+}}
+.phrase-label {{
+    display: inline-block;
+    background: #ff9800;
+    color: #111;
+    padding: 0.2rem 0.5rem;
+    border-radius: 4px;
+    font-weight: 700;
+    font-size: 0.75rem;
+    margin-right: 0.5rem;
+}}
+.phrase-label.ref {{
+    background: #4CAF50;
+}}
+.heatmap {{
+    display: grid;
+    gap: 2px;
+    padding: 0.5rem;
+}}
+.heatmap-cell {{
+    aspect-ratio: 1;
+    border-radius: 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.7rem;
+    font-weight: 600;
+    cursor: pointer;
+    opacity: 0;
+    animation: fadeIn 0.3s ease forwards;
+    transition: transform 0.2s ease;
+}}
+.heatmap-cell:hover {{
+    transform: scale(1.1);
+    z-index: 10;
+}}
+.heatmap-cell.strong {{
+    background-color: #4CAF50;
+    color: #fff;
+}}
+.heatmap-cell.medium {{
+    background-color: #ff9800;
+    color: #111;
+}}
+.heatmap-cell.weak {{
+    background-color: rgba(255, 255, 255, 0.1);
+    color: #999;
+}}
+@keyframes fadeIn {{
+    from {{
+        opacity: 0;
+        transform: scale(0.9);
+    }}
+    to {{
+        opacity: 1;
+        transform: scale(1);
+    }}
+}}
+.section-title {{
+    font-weight: 600;
+    color: #ff9800;
+    margin-bottom: 0.8rem;
+    text-align: center;
+    font-size: 0.95rem;
+}}
+</style>
+</head>
+<body>
+    <div class="matrix-container">
+        <div class="legend">
+            <div class="legend-item">
+                <span>{match_strength}</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-color" style="background:#4CAF50;"></div>
+                <span>{strong_match}</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-color" style="background:#ff9800;"></div>
+                <span>{medium_match}</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-color" style="background:rgba(255,255,255,0.1);"></div>
+                <span>{weak_match}</span>
+            </div>
+        </div>
+
+        <div class="matrix-layout">
+            <!-- Player phrases (left column) -->
+            <div class="player-list">
+                <div class="section-title" title="{player_concepts_tooltip}" style="cursor:help;">{player_concepts} ℹ️</div>
+    """
+
+    # Add player phrases with row labels (A, B, C...)
+    for i, phrase in enumerate(cand_phrases):
+        label = row_labels[i]
+        delay = i * 0.1
+        html += f"""
+                <div class="phrase-item player" style="animation-delay:{delay}s;">
+                    <span class="phrase-label">{label}</span>{phrase}
+                </div>
+        """
+
+    html += f"""
+            </div>
+
+            <!-- Similarity matrix (center) -->
+            <div>
+                <div class="section-title" title="{similarity_matrix_tooltip}" style="cursor:help;">{similarity_matrix_title} ℹ️</div>
+                <div class="heatmap" style="grid-template-columns: repeat({n_ref}, 1fr); grid-template-rows: repeat({n_cand}, 1fr);">
+    """
+
+    # Generate heatmap cells
+    for i in range(n_cand):
+        for j in range(n_ref):
+            sim = sim_matrix[i, j]
+            sim_pct = int(sim * 100)
+
+            # Determine cell class
+            if sim >= 0.85:
+                cell_class = "strong"
+            elif sim >= threshold:
+                cell_class = "medium"
+            else:
+                cell_class = "weak"
+
+            delay = (i * n_ref + j) * 0.02  # Stagger animation
+            html += f"""
+                    <div class="heatmap-cell {cell_class}"
+                         style="animation-delay:{delay}s;"
+                         title="{row_labels[i]} → {col_labels[j]}: {sim_pct}%">
+                        {sim_pct}
+                    </div>
+            """
+
+    html += f"""
+                </div>
+            </div>
+
+            <!-- Reference phrases (right column) -->
+            <div class="ref-list">
+                <div class="section-title" title="{reference_concepts_tooltip}" style="cursor:help;">{reference_concepts} ℹ️</div>
+    """
+
+    # Add reference phrases with column labels (1, 2, 3...)
+    for i, phrase in enumerate(ref_phrases):
+        label = col_labels[i]
+        delay = i * 0.1
+        html += f"""
+                <div class="phrase-item reference" style="animation-delay:{delay}s;">
+                    <span class="phrase-label ref">{label}</span>{phrase}
+                </div>
+        """
+
+    html += """
+            </div>
+        </div>
+    </div>
+</body>
+</html>
+    """
+
+    return html
 
 
 # ============================================================================
@@ -623,6 +1129,128 @@ body {
     color: #ff9800;
     text-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
 }
+
+/* Concept Animation Styles */
+.concept-animation-container {
+    background: linear-gradient(135deg, rgba(255, 152, 0, 0.05), rgba(255, 152, 0, 0.02));
+    border: 1px solid rgba(255, 152, 0, 0.2);
+    border-radius: 12px;
+    padding: 1.5rem;
+    margin: 1rem 0;
+}
+
+.concept-flow-legend {
+    display: flex;
+    gap: 1.5rem;
+    margin-bottom: 1rem;
+    font-size: 0.85rem;
+    justify-content: center;
+    flex-wrap: wrap;
+}
+
+.legend-item {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+}
+
+.legend-color {
+    width: 20px;
+    height: 3px;
+    border-radius: 2px;
+}
+
+.concept-flow {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    gap: 2rem;
+    align-items: start;
+}
+
+.concept-column {
+    display: flex;
+    flex-direction: column;
+    gap: 0.8rem;
+}
+
+.concept-card {
+    background: rgba(31, 41, 51, 0.7);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 8px;
+    padding: 0.8rem;
+    font-size: 0.9rem;
+    line-height: 1.5;
+    opacity: 0;
+    animation: fadeSlideIn 0.5s ease forwards;
+}
+
+.concept-card.player {
+    border-left: 3px solid #ff9800;
+}
+
+.concept-card.reference {
+    border-right: 3px solid #4CAF50;
+}
+
+.concept-words {
+    color: #ff9800;
+    font-weight: 600;
+    font-size: 0.85rem;
+    margin-top: 0.4rem;
+}
+
+.connections-svg {
+    position: relative;
+    min-width: 60px;
+}
+
+.connection-line {
+    stroke-width: 2;
+    fill: none;
+    stroke-dasharray: 1000;
+    stroke-dashoffset: 1000;
+    animation: drawLine 1s ease forwards;
+}
+
+.connection-strong {
+    stroke: #4CAF50;
+    opacity: 0.9;
+}
+
+.connection-medium {
+    stroke: #ff9800;
+    opacity: 0.7;
+}
+
+.connection-weak {
+    stroke: #666;
+    opacity: 0.4;
+}
+
+@keyframes fadeSlideIn {
+    from {
+        opacity: 0;
+        transform: translateY(10px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@keyframes drawLine {
+    to {
+        stroke-dashoffset: 0;
+    }
+}
+
+.column-title {
+    font-weight: 600;
+    color: #ff9800;
+    margin-bottom: 0.5rem;
+    text-align: center;
+    font-size: 1rem;
+}
 </style>
 """
 
@@ -655,6 +1283,12 @@ def init_session_state():
         st.session_state.human_submitted = False
     if "rules_disappearing" not in st.session_state:
         st.session_state.rules_disappearing = False
+    if "show_human_highlight" not in st.session_state:
+        st.session_state.show_human_highlight = False
+    if "show_ai_highlight" not in st.session_state:
+        st.session_state.show_ai_highlight = False
+    if "show_correspondence" not in st.session_state:
+        st.session_state.show_correspondence = False
 
 
 # ============================================================================
@@ -855,8 +1489,11 @@ def main():
 
     # Show original text or "time's up" message
     if st.session_state.show_original_now:
+        # Clean and add ellipsis to the text before displaying
+        cleaned_chunk = su.clean_wikipedia_text(st.session_state.current_chunk)
+        display_chunk = add_display_ellipsis(cleaned_chunk)
         st.markdown(
-            f'<div class="wikichunk">{st.session_state.current_chunk}</div>',
+            f'<div class="wikichunk">{display_chunk}</div>',
             unsafe_allow_html=True
         )
 
@@ -933,6 +1570,28 @@ def main():
     # Store the human summary
     st.session_state.human_summary = human_summary_input
 
+    # Cheat button: allow user to revise summary and recalculate analysis
+    # Only show if human has already submitted and AI summary exists
+    if st.session_state.human_submitted and st.session_state.ai_summary is not None:
+        cheat_col1, cheat_col2 = st.columns([3, 1])
+        with cheat_col2:
+            if st.button(
+                t("cheat_button", current_lang),
+                key="btn_cheat",
+                help=t("cheat_tooltip", current_lang),
+                use_container_width=True
+            ):
+                # Update human summary from current text area value
+                st.session_state.human_summary = human_summary_input
+
+                # Reset semantic analysis states (force recalculation)
+                st.session_state.show_human_highlight = False
+                st.session_state.show_ai_highlight = False
+                st.session_state.show_correspondence = False
+
+                # Trigger rerun to recalculate scores
+                st.rerun()
+
     # ========================================
     # AI Summarization
     # ========================================
@@ -959,21 +1618,152 @@ def main():
 
     st.markdown(f"## {t('comparison_title', current_lang)}")
 
+    # Determine reference text based on configuration
+    sem_config = config.get("semantics", {})
+    if sem_config.get("reference_source", "internal") == "internal":
+        ref_text = st.session_state.ai_internal_summary or ""
+    else:
+        ref_text = st.session_state.current_chunk or ""
+
+    human_text = st.session_state.human_summary or ""
+    ai_text = st.session_state.ai_summary or ""
+
     col1, col2 = st.columns(2)
 
     with col1:
         st.markdown(f"### {t('human_col', current_lang)}")
-        st.write(st.session_state.human_summary or "—")
+
+        # Highlight button for human summary (only if semantics enabled)
+        if sem_config:
+            if st.button(t("highlight_human", current_lang), key="btn_highlight_human"):
+                st.session_state.show_human_highlight = not st.session_state.show_human_highlight
+                st.rerun()
+
+            if st.session_state.show_human_highlight and human_text:
+                html = su.highlight_semantic_matches_html(
+                    ref_text,
+                    human_text,
+                    threshold=sem_config.get("similarity_threshold", 0.7)
+                )
+                st.markdown(html, unsafe_allow_html=True)
+            else:
+                st.write(human_text or "—")
+        else:
+            st.write(human_text or "—")
 
     with col2:
         st.markdown(f"### {t('ai_col', current_lang)}")
-        st.write(st.session_state.ai_summary or "—")
+
+        # Highlight button for AI summary (only if semantics enabled)
+        if sem_config:
+            if st.button(t("highlight_ai", current_lang), key="btn_highlight_ai"):
+                st.session_state.show_ai_highlight = not st.session_state.show_ai_highlight
+                st.rerun()
+
+            if st.session_state.show_ai_highlight and ai_text:
+                html = su.highlight_semantic_matches_html(
+                    ref_text,
+                    ai_text,
+                    threshold=sem_config.get("similarity_threshold", 0.7)
+                )
+                st.markdown(html, unsafe_allow_html=True)
+            else:
+                st.write(ai_text or "—")
+        else:
+            st.write(ai_text or "—")
+
+    # ========================================
+    # Semantic Scoreboard
+    # ========================================
+
+    if sem_config and (human_text or ai_text):
+        st.markdown("---")
+        st.markdown(f"### {t('semantic_scoreboard', current_lang)}")
+
+        # Compute semantic scores
+        weights = sem_config.get("weights", {"alpha": 0.4, "beta": 0.3, "gamma": 0.3})
+        metrics_h = su.semantic_score(
+            ref_text,
+            human_text,
+            alpha=weights.get("alpha", 0.4),
+            beta=weights.get("beta", 0.3),
+            gamma=weights.get("gamma", 0.3),
+            threshold=sem_config.get("similarity_threshold", 0.7),
+            target_words=sem_config.get("target_word_count", 50)
+        )
+        metrics_ai = su.semantic_score(
+            ref_text,
+            ai_text,
+            alpha=weights.get("alpha", 0.4),
+            beta=weights.get("beta", 0.3),
+            gamma=weights.get("gamma", 0.3),
+            threshold=sem_config.get("similarity_threshold", 0.7),
+            target_words=sem_config.get("target_word_count", 50)
+        )
+
+        # Display score table with proper HTML formatting
+        table_html = build_score_table_html(metrics_h, metrics_ai, current_lang)
+        st.markdown(table_html, unsafe_allow_html=True)
+
+        # Display winner message
+        score_diff = metrics_h["final_score"] - metrics_ai["final_score"]
+        if score_diff > 2:
+            st.success(t("human_wins", current_lang))
+        elif score_diff < -2:
+            st.info(t("ai_wins", current_lang))
+        else:
+            st.warning(t("tie", current_lang))
+
+    # ========================================
+    # Correspondence Analysis Visualization
+    # ========================================
+
+    if sem_config and (human_text or ai_text):
+        st.markdown("---")
+
+        # Single button for correspondence analysis
+        if st.button(t("correspondence_analysis", current_lang), key="btn_correspondence"):
+            st.session_state.show_correspondence = not st.session_state.get("show_correspondence", False)
+            st.rerun()
+
+        # Show correspondence analyses if toggled
+        if st.session_state.get("show_correspondence", False):
+            # Human vs Reference Analysis
+            if human_text:
+                st.markdown(f"### {t('human_correspondence_title', current_lang)}")
+                anim_html = build_concept_animation_html(
+                    player_text=human_text,
+                    ref_text=ref_text,
+                    player_name="human",
+                    lang=current_lang,
+                    threshold=sem_config.get("similarity_threshold", 0.7)
+                )
+                # Use components.html for better HTML rendering
+                # Height adjusted for matrix layout
+                components.html(anim_html, height=550, scrolling=True)
+
+            # AI vs Reference Analysis
+            if ai_text:
+                st.markdown(f"### {t('ai_correspondence_title', current_lang)}")
+                anim_html = build_concept_animation_html(
+                    player_text=ai_text,
+                    ref_text=ref_text,
+                    player_name="ai",
+                    lang=current_lang,
+                    threshold=sem_config.get("similarity_threshold", 0.7)
+                )
+                # Use components.html for better HTML rendering
+                # Height adjusted for matrix layout
+                components.html(anim_html, height=550, scrolling=True)
 
     # Show original text expander
     with st.expander(t("show_original", current_lang)):
         st.markdown(f"#### {t('original_text_title', current_lang)}")
+        # Clean and add ellipsis to the text before displaying
+        cleaned_chunk = su.clean_wikipedia_text(st.session_state.current_chunk)
+        display_chunk = add_display_ellipsis(cleaned_chunk)
         st.markdown(
-            f'<div class="wikichunk">{st.session_state.current_chunk}</div>',
+            f'<div class="wikichunk">{display_chunk}</div>',
             unsafe_allow_html=True
         )
 
