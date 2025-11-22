@@ -308,7 +308,7 @@ def get_offline_chunk(corpus_path: Path, lang: str) -> Optional[Dict[str, str]]:
 TRANSLATIONS = {
     "fr": {
         "title": "🧠 Résumé Express – Humain vs IA",
-        "tagline": "Adservio build sovereign, aligned, responsible and frugal AI.",
+        "tagline": "Adservio builds sovereign, aligned, responsible and frugal AI.",
         "language": "Langue",
         "model": "Modèle LLM",
         "mode": "Mode",
@@ -333,7 +333,7 @@ TRANSLATIONS = {
     },
     "en": {
         "title": "🧠 Summary Express – Human vs AI",
-        "tagline": "Adservio build sovereign, aligned, responsible and frugal AI.",
+        "tagline": "Adservio builds sovereign, aligned, responsible and frugal AI.",
         "language": "Language",
         "model": "LLM Model",
         "mode": "Mode",
@@ -375,22 +375,37 @@ body {
 }
 
 .header-bar {
+    position: sticky;
+    top: 0;
+    z-index: 999;
     display: flex;
     align-items: center;
     gap: 1rem;
-    padding: 0.5rem 1rem 1rem 1rem;
-    margin-bottom: 1.5rem;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    padding: 0.5rem 1rem;
+    margin: -1rem -1rem 0 -1rem;
+    background-color: #111827;
+    border-bottom: 2px solid rgba(255, 152, 0, 0.3);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
 }
 
 .header-logo {
     height: 48px;
 }
 
+.header-logo svg {
+    height: 48px;
+    width: auto;
+}
+
 .header-text {
     font-weight: 600;
-    font-size: 1rem;
+    font-size: 1.425rem;
     color: #f9fafb;
+    line-height: 1.3;
+}
+
+.main-content-spacer {
+    height: 1rem;
 }
 
 .wikichunk {
@@ -484,11 +499,12 @@ def main():
     st.markdown(
         f"""
         <div class="header-bar">
-            <div>{logo_data}</div>
+            <div class="header-logo">{logo_data}</div>
             <div class="header-text">
-                Adservio build sovereign, aligned, responsible and frugal AI.
+                Adservio builds sovereign, aligned, responsible and frugal AI.
             </div>
         </div>
+        <div class="main-content-spacer"></div>
         """,
         unsafe_allow_html=True,
     )
