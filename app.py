@@ -47,6 +47,15 @@ def load_logo() -> str:
     return logo_path.read_text()
 
 
+@st.cache_data
+def load_version() -> str:
+    """Load version from VERSION.txt."""
+    version_path = Path("VERSION.txt")
+    if version_path.exists():
+        return version_path.read_text().strip()
+    return "0.0"
+
+
 # ============================================================================
 # Ollama Interface
 # ============================================================================
@@ -305,11 +314,61 @@ def get_offline_chunk(corpus_path: Path, lang: str) -> Optional[Dict[str, str]]:
 # UI Translations
 # ============================================================================
 
+GAME_RULES = {
+    "fr": """
+<h3>🎮 Objectif</h3>
+<p>Lire un texte réel pendant quelques secondes… puis le résumer <strong>de mémoire</strong> et le comparer avec le résumé produit par notre <strong>IA souveraine Adservio</strong>.</p>
+
+<h3>🕹️ Comment jouer ?</h3>
+<ol>
+<li><strong>Choisissez la langue</strong> du jeu (Français ou Anglais).</li>
+<li>Appuyez sur <strong>"Nouveau texte"</strong> : un extrait réel de Wikipedia apparaît.</li>
+<li>Vous avez <strong>quelques secondes</strong> pour le lire (le temps est indiqué).</li>
+<li>Le texte disparaît : ✍️ <strong>Rédigez votre résumé</strong> dans la zone prévue.</li>
+<li>Pendant ce temps, l'IA génère un <strong>résumé en deux passes</strong> pour garantir cohérence et précision.</li>
+<li>Comparez votre résumé à celui de l'IA.</li>
+<li>Cliquez sur <strong>"Afficher le texte original"</strong> pour vérifier ce que vous aviez retenu !</li>
+</ol>
+
+<h3>🌚 Particularités du jeu</h3>
+<ul>
+<li>Fonctionne <strong>en temps réel</strong>, même hors ligne.</li>
+<li>IA locale, <strong>souveraine et frugale</strong>, fournie par Adservio.</li>
+<li>Textes authentiques, variés et surprenants.</li>
+<li>Une expérience fun, rapide et accessible à tous !</li>
+</ul>
+""",
+    "en": """
+<h3>🎮 Objective</h3>
+<p>Read a real text for a few seconds… then summarize it <strong>from memory</strong> and compare your result to the summary produced by our <strong>Adservio sovereign AI</strong>.</p>
+
+<h3>🕹️ How to play</h3>
+<ol>
+<li><strong>Choose the language</strong> (French or English).</li>
+<li>Press <strong>"New text"</strong>: a real Wikipedia excerpt appears.</li>
+<li>You have <strong>a few seconds</strong> to read it (timer shown on screen).</li>
+<li>The text disappears: ✍️ <strong>Write your summary</strong> in the input box.</li>
+<li>Meanwhile, the AI generates a <strong>two-pass summary</strong> for maximum clarity.</li>
+<li>Compare your summary with the AI's summary.</li>
+<li>Click <strong>"Show original text"</strong> to reveal what the text actually said!</li>
+</ol>
+
+<h3>🌚 Game Highlights</h3>
+<ul>
+<li>Runs in <strong>real-time</strong>, even offline.</li>
+<li><strong>Local, sovereign, frugal AI</strong> powered by Adservio.</li>
+<li>Real, diverse, and surprising Wikipedia content.</li>
+<li>Quick, fun, and accessible to everyone!</li>
+</ul>
+"""
+}
+
 TRANSLATIONS = {
     "fr": {
         "title": "🧠 Résumé Express – Humain vs IA",
         "tagline": "Adservio builds sovereign, aligned, responsible and frugal AI.",
-        "language": "Langue",
+        "language": "🌐 Langue",
+        "flag": "🇫🇷",
         "model": "Modèle LLM",
         "mode": "Mode",
         "mode_online": "En ligne (Wikipedia live)",
@@ -330,11 +389,14 @@ TRANSLATIONS = {
         "no_corpus": "⚠️ Le corpus hors ligne n'est pas disponible. Veuillez exécuter `python scripts/build_offline_corpus.py build --lang fr --n 300`",
         "fetch_error": "❌ Impossible de récupérer le texte. Veuillez réessayer.",
         "author": "Auteur",
+        "version": "Version",
+        "game_rules_title": "🇫🇷 Règles du jeu — Résumé Express : Humain vs IA",
     },
     "en": {
         "title": "🧠 Summary Express – Human vs AI",
         "tagline": "Adservio builds sovereign, aligned, responsible and frugal AI.",
-        "language": "Language",
+        "language": "🌐 Language",
+        "flag": "🇬🇧",
         "model": "LLM Model",
         "mode": "Mode",
         "mode_online": "Online (Wikipedia live)",
@@ -355,6 +417,8 @@ TRANSLATIONS = {
         "no_corpus": "⚠️ Offline corpus not available. Please run `python scripts/build_offline_corpus.py build --lang simple --n 300`",
         "fetch_error": "❌ Failed to fetch text. Please try again.",
         "author": "Author",
+        "version": "Version",
+        "game_rules_title": "🇬🇧 Game Rules — Summary Express: Human vs AI",
     }
 }
 
@@ -435,6 +499,130 @@ body {
 .footer a:hover {
     text-decoration: underline;
 }
+
+.rules-box {
+    background: linear-gradient(135deg, rgba(255, 152, 0, 0.15) 0%, rgba(255, 152, 0, 0.05) 100%);
+    border: 2px solid rgba(255, 152, 0, 0.4);
+    border-radius: 12px;
+    padding: 1.5rem;
+    margin: 1.5rem 0;
+    box-shadow: 0 4px 12px rgba(255, 152, 0, 0.2);
+}
+
+.rules-box-animated {
+    animation: slideUpWaooh 1.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.rules-box-disappear {
+    animation: fadeOutDown 0.8s cubic-bezier(0.55, 0.085, 0.68, 0.53) forwards;
+}
+
+@keyframes slideUpWaooh {
+    0% {
+        transform: translateY(100vh) scale(0.8);
+        opacity: 0;
+    }
+    60% {
+        transform: translateY(-20px) scale(1.05);
+        opacity: 1;
+    }
+    80% {
+        transform: translateY(10px) scale(0.98);
+    }
+    100% {
+        transform: translateY(0) scale(1);
+        opacity: 1;
+    }
+}
+
+@keyframes fadeOutDown {
+    0% {
+        transform: translateY(0) scale(1);
+        opacity: 1;
+    }
+    100% {
+        transform: translateY(50px) scale(0.95);
+        opacity: 0;
+    }
+}
+
+.rules-box h3 {
+    color: #ff9800;
+    margin-top: 1rem;
+    margin-bottom: 0.5rem;
+}
+
+.rules-box h3:first-child {
+    margin-top: 0;
+}
+
+.rules-box p:first-of-type {
+    font-size: 1.15rem;
+    line-height: 1.6;
+    font-weight: 500;
+}
+
+.sidebar-footer {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    padding: 1rem;
+    background-color: rgba(17, 24, 39, 0.95);
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+    font-size: 0.75rem;
+    opacity: 0.9;
+}
+
+.sidebar-footer .version {
+    color: #ff9800;
+    font-weight: 600;
+}
+
+.sidebar-footer .author-name {
+    color: #f9fafb;
+    font-weight: 500;
+}
+
+.countdown-circle {
+    position: fixed;
+    bottom: 2rem;
+    right: 2rem;
+    width: 80px;
+    height: 80px;
+    z-index: 1000;
+}
+
+.countdown-svg {
+    transform: rotate(-90deg);
+    width: 100%;
+    height: 100%;
+}
+
+.countdown-circle-bg {
+    fill: none;
+    stroke: rgba(255, 152, 0, 0.2);
+    stroke-width: 6;
+}
+
+.countdown-circle-progress {
+    fill: none;
+    stroke: #ff9800;
+    stroke-width: 6;
+    stroke-linecap: round;
+    transition: stroke-dashoffset 0.1s linear;
+}
+
+.countdown-text {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    font-size: 1.5rem;
+    font-weight: 700;
+    color: #ff9800;
+    text-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
+}
 </style>
 """
 
@@ -465,6 +653,8 @@ def init_session_state():
         st.session_state.round_started = False
     if "human_submitted" not in st.session_state:
         st.session_state.human_submitted = False
+    if "rules_disappearing" not in st.session_state:
+        st.session_state.rules_disappearing = False
 
 
 # ============================================================================
@@ -486,6 +676,7 @@ def main():
     config = load_config()
     models_config = load_models_config()
     logo_data = load_logo()
+    version = load_version()
 
     # Apply custom CSS
     st.markdown(CUSTOM_CSS, unsafe_allow_html=True)
@@ -513,12 +704,12 @@ def main():
     # Sidebar Controls
     # ========================================
     with st.sidebar:
-        # Language selection
+        # Language selection with flags
         lang_options = {lang["id"]: lang["label"] for lang in config["supported_languages"]}
         current_lang = st.selectbox(
             t("language", config["default_language"]),
             options=list(lang_options.keys()),
-            format_func=lambda x: lang_options[x],
+            format_func=lambda x: f"{t('flag', x)} {lang_options[x]}",
             index=list(lang_options.keys()).index(config["default_language"])
         )
 
@@ -585,6 +776,7 @@ def main():
             st.session_state.human_summary = ""
             st.session_state.round_started = False
             st.session_state.human_submitted = False
+            st.session_state.rules_disappearing = False
 
             # Fetch new chunk
             wiki_lang = config["wikipedia_lang_online"][current_lang]
@@ -612,6 +804,26 @@ def main():
 
             st.rerun()
 
+        # Sidebar footer with version and author
+        st.markdown("---")
+        st.markdown(
+            f"""
+            <div style="margin-top: 2rem; padding: 0.5rem 0; font-size: 0.8rem; opacity: 0.8;">
+                <div style="margin-bottom: 0.3rem;">
+                    <span style="color: #ff9800; font-weight: 600;">{t("version", current_lang)}:</span>
+                    <span style="color: #f9fafb;">{version}</span>
+                </div>
+                <div style="color: #f9fafb; font-size: 0.75rem;">
+                    Olivier Vitrac, PhD, HDR<br/>
+                    <a href="mailto:olivier.vitrac@adservio.fr" style="color: #ff9800; text-decoration: none;">
+                        olivier.vitrac@adservio.fr
+                    </a>
+                </div>
+            </div>
+            """,
+            unsafe_allow_html=True
+        )
+
     # ========================================
     # Main Content
     # ========================================
@@ -619,6 +831,12 @@ def main():
     # Check if we have a text loaded
     if st.session_state.current_chunk is None:
         st.info(t("new_text", current_lang) + " 👈")
+
+        # Show game rules at startup
+        st.markdown(
+            f'<div class="rules-box">{GAME_RULES[current_lang]}</div>',
+            unsafe_allow_html=True
+        )
         return
 
     # Display title if available
@@ -642,16 +860,49 @@ def main():
             unsafe_allow_html=True
         )
 
-        # Auto-refresh to hide text when time expires
-        time.sleep(0.5)
+        # Calculate remaining time and show countdown circle
+        elapsed = time.time() - st.session_state.display_started_at
+        remaining = max(0, st.session_state.display_duration - elapsed)
+        progress_percent = (remaining / st.session_state.display_duration) * 100
+
+        # SVG circle parameters
+        radius = 34
+        circumference = 2 * 3.14159 * radius
+        stroke_dashoffset = circumference * (1 - progress_percent / 100)
+
+        # Display countdown circle
+        st.markdown(
+            f"""
+            <div class="countdown-circle">
+                <svg class="countdown-svg" viewBox="0 0 80 80">
+                    <circle class="countdown-circle-bg" cx="40" cy="40" r="{radius}"></circle>
+                    <circle class="countdown-circle-progress" cx="40" cy="40" r="{radius}"
+                            stroke-dasharray="{circumference}"
+                            stroke-dashoffset="{stroke_dashoffset}"></circle>
+                </svg>
+                <div class="countdown-text">{int(remaining)}</div>
+            </div>
+            """,
+            unsafe_allow_html=True
+        )
+
+        # Auto-refresh to update countdown and hide text when time expires
+        time.sleep(0.1)
         st.rerun()
 
     elif st.session_state.round_started:
         st.warning(t("times_up", current_lang))
 
-    # Start button
+    # Start button - show BEFORE round starts
     if not st.session_state.round_started:
+        # Show animated rules BEFORE pressing Démarrer
+        st.markdown(
+            f'<div class="rules-box rules-box-animated">{GAME_RULES[current_lang]}</div>',
+            unsafe_allow_html=True
+        )
+
         if st.button(t("start_round", current_lang), use_container_width=True, type="primary"):
+            # Start the round - rules will disappear
             st.session_state.round_started = True
             st.session_state.show_original_now = True
             st.session_state.display_started_at = time.time()
